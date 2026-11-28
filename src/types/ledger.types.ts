@@ -59,6 +59,7 @@ export interface Transaction {
   items: TransactionItem[]
   amount: number
   note?: string
+  settlesTransactionId?: string
   createdAt: string
   updatedAt: string
 }

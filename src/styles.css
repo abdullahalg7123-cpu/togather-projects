@@ -308,3 +308,56 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .mobile-add { position: fixed; z-index: 4; right: 50%; bottom: calc(55px + env(safe-area-inset-bottom)); display: block; transform: translateX(50%); }.mobile-add button { display: flex; align-items: center; gap: 6px; min-height: 37px; padding: 7px 15px; color: #fff; background: #075f48; border: 3px solid #eaf4ef; border-radius: 99px; box-shadow: 0 5px 16px #06281d35; font-size: 10px; font-weight: 700; }
   .modal-backdrop { align-items: end; padding: 8px; }.modal-card, .modal-wide { width: 100%; max-height: 92dvh; padding: 17px 14px; border-radius: 19px 19px 12px 12px; }.modal-heading { margin-bottom: 14px; }.modal-heading h2 { font-size: 17px; }.form-stack { gap: 12px; }.form-row { gap: 8px; }.field { font-size: 9px; }.field input, .field select, .field textarea { min-height: 40px; font-size: 11px; }.shop-type-grid { grid-template-columns: repeat(4, 1fr); gap: 5px; }.shop-type-option { min-height: 65px; font-size: 8px; }.shop-type-option span { font-size: 17px; }.cart-entry { grid-template-columns: 1fr 68px; }.cart-entry .add-item-button { grid-column: 1 / -1; min-height: 35px; }.voice-record { width: 100px; height: 100px; padding-top: 19px; }.toast-message, .sync-error { bottom: calc(115px + env(safe-area-inset-bottom)); font-size: 10px; }.sync-error { top: 10px; bottom: auto; }
 }
+
+.debtor-search-panel { position: relative; z-index: 2; }
+.debtor-search { min-height: 48px; background: #fff; }
+.debtor-search input { font-size: 13px; }
+.debtor-search-results { position: absolute; z-index: 2; top: calc(100% + 5px); right: 0; left: 0; overflow: hidden; background: #fff; border: 1px solid #e2ebe6; border-radius: 12px; box-shadow: 0 10px 24px #173c3114; }
+.debtor-search-results button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 13px; color: #344a3f; text-align: right; background: #fff; border: 0; border-bottom: 1px solid #eff3f0; }
+.debtor-search-results button:hover { background: #f5faf7; }
+.debtor-search-results button > span:nth-child(2) { flex: 1; }
+.debtor-search-results strong, .debtor-search-results small { display: block; }
+.debtor-search-results strong { font-size: 12px; }
+.debtor-search-results small, .debtor-search-results > p { margin: 3px 0 0; color: #87958e; font-size: 10px; }
+.debtor-search-results > p { padding: 10px 13px; }
+.invoice-actions, .invoice-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.invoice-list { display: grid; gap: 12px; }
+.invoice-card { padding: 15px; background: #fff; border: 1px solid #e7eeea; border-radius: 13px; }
+.invoice-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.invoice-header strong, .invoice-header small { display: block; }
+.invoice-header strong { color: #345344; font-size: 12px; }
+.invoice-header small { margin-top: 3px; color: #84948a; font-size: 10px; }
+.invoice-status { padding: 5px 9px; border-radius: 99px; font-size: 10px; font-weight: 700; }
+.invoice-status.unpaid { color: #98690e; background: #fff5df; }
+.invoice-status.paid { color: #147852; background: #e9f7ef; }
+.invoice-items { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.invoice-items li { display: grid; grid-template-columns: minmax(90px, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 9px 0; color: #718178; border-top: 1px solid #f0f3f1; font-size: 10px; }
+.invoice-item-name { color: #3c5749; font-weight: 700; }
+.invoice-items li > strong { color: #365e48; white-space: nowrap; }
+.legacy-invoice { display: flex; align-items: center; gap: 8px; padding: 11px; color: #9a6b0d; background: #fff9eb; border: 1px solid #f2e7ca; border-radius: 9px; font-size: 10px; }
+.invoice-note { margin: 9px 0 0; color: #718178; font-size: 10px; }
+.invoice-total { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 10px; color: #536c5c; border-top: 1px solid #e9efeb; font-size: 11px; }
+.invoice-total strong { color: #155f47; }
+.invoice-buttons { justify-content: flex-end; margin-top: 10px; }
+.invoice-buttons .button, .invoice-actions .button { min-height: 35px; font-size: 10px; }
+.invoice-item-entry { grid-template-columns: minmax(140px, 1.4fr) minmax(75px, .55fr) minmax(105px, .75fr) auto; }
+.invoice-item-list .invoice-item-row { display: flex; align-items: center; gap: 8px; }
+.invoice-item-row > span { flex: 1; }
+.invoice-item-row > span strong, .invoice-item-row > span small { display: block; }
+.invoice-item-row > span strong { color: #3c5749; }
+.invoice-item-row > span small { margin-top: 3px; color: #7d8d83; font-size: 9px; }
+
+@media (max-width: 640px) {
+  .debtor-search { min-height: 42px; }
+  .invoice-history .section-heading.inside { flex-direction: column; }
+  .invoice-actions { width: 100%; }
+  .invoice-actions .button { flex: 1; }
+  .invoice-card { padding: 12px 10px; }
+  .invoice-items li { grid-template-columns: 1fr auto; gap: 5px 9px; font-size: 9px; }
+  .invoice-items li > span:nth-child(2), .invoice-items li > span:nth-child(3) { grid-column: 1; }
+  .invoice-items li > strong { grid-column: 2; grid-row: 1 / span 2; }
+  .invoice-item-entry { grid-template-columns: 1fr 75px; }
+  .invoice-item-entry .field:nth-child(3), .invoice-item-entry .add-item-button { grid-column: 1 / -1; }
+  .invoice-item-entry .add-item-button { min-height: 36px; }
+  .invoice-buttons .button { flex: 1; }
+}

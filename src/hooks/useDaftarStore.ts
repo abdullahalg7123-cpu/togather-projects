@@ -4,6 +4,7 @@ import { localStorageRepo } from '../services/storage/localStorageRepo'
 import { isCloudConfigured, supabase } from '../services/storage/supabaseClient'
 import { pullOwnerData, syncShopData } from '../services/storage/syncService'
 import { arabicErrorMessage } from '../services/storage/errorMessages'
+import { invoiceOutstandingAmounts } from '../services/ledger/ledgerEngine'
 import type { ArchiveCycle, Customer, Product, ProductDraft, Shop, ShopData, Transaction } from '../types/ledger.types'
 
 const activeShopKey = 'daftar-v2-active-shop'
@@ -215,13 +216,14 @@ export const useDaftarStore = () => {
     if (error) throw new Error(arabicErrorMessage(error, 'تعذّر تسجيل الخروج'))
   }, [])
 
-  const addCustomer = useCallback(async (input: Omit<Customer, 'id' | 'shopId' | 'createdAt' | 'updatedAt' | 'openingBalance'>) => {
+  const addCustomer = useCallback(async (input: Omit<Customer, 'id' | 'shopId' | 'createdAt' | 'updatedAt' | 'openingBalance'>): Promise<Customer> => {
     console.log("زر حفظ الزبون تم الضغط عليه")
     const now = new Date().toISOString()
     const customer: Customer = { ...input, id: crypto.randomUUID(), shopId: data.shop.id, openingBalance: 0, createdAt: now, updatedAt: now }
     const nextData = { ...data, customers: [customer, ...data.customers] }
     await localStorageRepo.saveShopData(nextData)
     setData(nextData)
+    return customer
   }, [data])
 
   const saveProduct = useCallback((input: ProductDraft) => {
@@ -229,11 +231,50 @@ export const useDaftarStore = () => {
     updateData(current => ({ ...current, products: [product, ...current.products.filter(item => item.id !== product.id)] }))
   }, [data.shop.id, updateData])
 
-  const addTransaction = useCallback((input: Omit<Transaction, 'id' | 'shopId' | 'createdAt' | 'updatedAt'>) => {
+  const addTransaction = useCallback((input: Omit<Transaction, 'id' | 'shopId' | 'createdAt' | 'updatedAt'> & { createdAt?: string }) => {
     const now = new Date().toISOString()
-    const transaction: Transaction = { ...input, id: crypto.randomUUID(), shopId: data.shop.id, createdAt: now, updatedAt: now }
+    const transaction: Transaction = { ...input, id: crypto.randomUUID(), shopId: data.shop.id, createdAt: input.createdAt ?? now, updatedAt: now }
     updateData(current => ({ ...current, transactions: [transaction, ...current.transactions] }))
   }, [data.shop.id, updateData])
+
+  const updateTransaction = useCallback((transactionId: string, changes: Pick<Transaction, 'items' | 'amount' | 'note' | 'createdAt'>) => {
+    const updatedAt = new Date().toISOString()
+    updateData(current => ({
+      ...current,
+      transactions: current.transactions.map(transaction => transaction.id === transactionId
+        ? { ...transaction, ...changes, updatedAt }
+        : transaction),
+    }))
+  }, [updateData])
+
+  const payInvoices = useCallback((customerId: string, invoiceIds: string[]) => {
+    const now = new Date().toISOString()
+    const selectedIds = new Set(invoiceIds)
+    updateData(current => {
+      const customer = current.customers.find(item => item.id === customerId)
+      const invoices = current.transactions.filter(transaction => transaction.customerId === customerId)
+      const outstanding = invoiceOutstandingAmounts(invoices, customer?.openingBalance ?? 0)
+      const payments = current.transactions
+        .filter(transaction => transaction.type === 'debt' && transaction.customerId === customerId && selectedIds.has(transaction.id))
+        .flatMap(invoice => {
+          const amount = outstanding.get(invoice.id) ?? invoice.amount
+          if (!amount) return []
+          return [{
+            id: crypto.randomUUID(),
+            shopId: current.shop.id,
+            customerId,
+            type: 'payment' as const,
+            items: [],
+            amount,
+            note: `سداد الفاتورة ${new Date(invoice.createdAt).toLocaleDateString('ar-YE')}`,
+            settlesTransactionId: invoice.id,
+            createdAt: now,
+            updatedAt: now,
+          }]
+        })
+      return { ...current, transactions: [...payments, ...current.transactions] }
+    })
+  }, [updateData])
 
   const closeCustomerCycle = useCallback((customerId: string, balance: { debt: number; paid: number; remaining: number }) => {
     const now = new Date().toISOString()
@@ -254,5 +295,5 @@ export const useDaftarStore = () => {
     return { debt: sum.debt + debt, paid: sum.paid + paid, remaining: sum.remaining + Math.max(0, debt - paid) }
   }, { debt: 0, paid: 0, remaining: 0 }), [data.customers, data.transactions])
 
-  return { data, shops, ready, startupError, syncState, errorMessage, authUserId, ownerVerificationPhone, totals, selectShop, updateData, createShop, signInOwner, verifyOwnerOtp, signOutOwner, addCustomer, saveProduct, addTransaction, closeCustomerCycle }
+  return { data, shops, ready, startupError, syncState, errorMessage, authUserId, ownerVerificationPhone, totals, selectShop, updateData, createShop, signInOwner, verifyOwnerOtp, signOutOwner, addCustomer, saveProduct, addTransaction, updateTransaction, payInvoices, closeCustomerCycle }
 }

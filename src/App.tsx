@@ -13,13 +13,14 @@ import { VoiceLedgerModal } from './components/voice/VoiceLedgerModal'
 import { useDaftarStore } from './hooks/useDaftarStore'
 import { customerBalance } from './services/ledger/ledgerEngine'
 import { shopTypes } from './constants/shopTypes'
-import type { AppTab, TransactionItem, TransactionType } from './types/ledger.types'
+import type { AppTab, Transaction, TransactionItem, TransactionType } from './types/ledger.types'
 
 interface TransactionDraft {
   customerId?: string
   type: TransactionType
   amount?: number
   note?: string
+  transaction?: Transaction
 }
 
 export default function App() {
@@ -44,17 +45,31 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(current => current === message ? '' : current), 3600)
   }
   useEffect(() => () => { if (toastTimer.current !== null) window.clearTimeout(toastTimer.current) }, [])
-  const openNewTransaction = (draft: TransactionDraft = { type: 'debt' }) => {
-    if (!store.data.customers.length) {
-      notify('أضف زبوناً أولاً قبل تسجيل حركة')
-      setTab('customers')
-      return
-    }
-    setTransactionDraft(draft)
-  }
+  const openNewTransaction = (draft: TransactionDraft = { type: 'debt' }) => setTransactionDraft(draft)
   const addTransaction = (input: { customerId: string; type: TransactionType; items: TransactionItem[]; amount: number; note?: string }) => {
     store.addTransaction(input)
     notify(input.type === 'debt' ? 'تم تسجيل الدين بنجاح' : 'تم تسجيل السداد بنجاح')
+  }
+  const saveManualTransaction = async (input: { transactionId?: string; customerId?: string; customerName: string; type: TransactionType; items: TransactionItem[]; amount: number; note?: string; createdAt: string }) => {
+    let customer = store.data.customers.find(item => item.id === input.customerId)
+      ?? store.data.customers.find(item => item.name.trim().toLocaleLowerCase() === input.customerName.trim().toLocaleLowerCase())
+    if (!customer) {
+      customer = await store.addCustomer({ name: input.customerName, phone: '', creditLimit: 0, cycle: 'monthly' })
+    }
+    if (input.transactionId) {
+      store.updateTransaction(input.transactionId, { items: input.items, amount: input.amount, note: input.note, createdAt: input.createdAt })
+      notify('تم تحديث الفاتورة')
+      return
+    }
+    store.addTransaction({
+      customerId: customer.id,
+      type: input.type,
+      items: input.items,
+      amount: input.amount,
+      note: input.note,
+      createdAt: input.createdAt,
+    })
+    notify(input.type === 'debt' ? 'تم حفظ الفاتورة' : 'تم تسجيل السداد')
   }
   const closeCycle = (customer: CustomerWithBalance) => {
     store.closeCustomerCycle(customer.id, { debt: customer.debt, paid: customer.paid, remaining: customer.remaining })
@@ -66,9 +81,9 @@ export default function App() {
   const publicPortalShopId = new URLSearchParams(window.location.search).get('shop')
   if (window.location.hash === '#portal' && publicPortalShopId) return <main className="public-portal" dir="rtl"><header><div className="brand-mark">د</div><strong>دَفتر</strong></header><CustomerPortalView data={store.data} portalShopId={publicPortalShopId} allowShare={false} onToast={notify} />{toast && <div className="toast-message" role="status">{toast}</div>}</main>
 
-  const content = tab === 'home' ? <DashboardView customers={customers} onCustomers={() => setTab('customers')} onVoice={() => setVoiceOpen(true)} onAddTransaction={() => openNewTransaction()} />
+  const content = tab === 'home' ? <DashboardView customers={customers} onCustomers={() => setTab('customers')} onSelectCustomer={id => { setSelectedCustomerId(id); setTab('customers') }} onVoice={() => setVoiceOpen(true)} onAddTransaction={() => openNewTransaction()} />
     : tab === 'customers' ? selectedCustomer
-      ? <CustomerDetailView customer={selectedCustomer} transactions={store.data.transactions.filter(item => item.customerId === selectedCustomer.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))} archives={store.data.archives.filter(item => item.customerId === selectedCustomer.id).sort((a, b) => b.closedAt.localeCompare(a.closedAt))} balance={customerBalance(selectedCustomer, store.data.transactions)} onBack={() => setSelectedCustomerId('')} onNewTransaction={type => openNewTransaction({ customerId: selectedCustomer.id, type })} onCloseCycle={() => { const balance = customerBalance(selectedCustomer, store.data.transactions); closeCycle({ ...selectedCustomer, ...balance }) }} />
+      ? <CustomerDetailView customer={selectedCustomer} transactions={store.data.transactions.filter(item => item.customerId === selectedCustomer.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))} archives={store.data.archives.filter(item => item.customerId === selectedCustomer.id).sort((a, b) => b.closedAt.localeCompare(a.closedAt))} balance={customerBalance(selectedCustomer, store.data.transactions)} onBack={() => setSelectedCustomerId('')} onNewTransaction={type => openNewTransaction({ customerId: selectedCustomer.id, type })} onEditInvoice={transaction => setTransactionDraft({ customerId: selectedCustomer.id, type: 'debt', transaction })} onPayInvoices={invoiceIds => { store.payInvoices(selectedCustomer.id, invoiceIds); notify(invoiceIds.length === 1 ? 'تم تسجيل سداد الفاتورة' : 'تم تسجيل سداد جميع الفواتير') }} onCloseCycle={() => { const balance = customerBalance(selectedCustomer, store.data.transactions); closeCycle({ ...selectedCustomer, ...balance }) }} />
       : <CustomersListView customers={customers} onSelect={setSelectedCustomerId} onAdd={() => setAddingCustomer(true)} onVoice={() => setVoiceOpen(true)} />
     : tab === 'products' ? <ProductsView products={store.data.products} categories={shopType?.categories ?? ['عام']} suggestions={shopType?.suggestions ?? []} onSave={store.saveProduct} />
     : tab === 'collections' ? <CollectionsView customers={customers} onCloseCycle={closeCycle} onToast={notify} />
@@ -80,7 +95,7 @@ export default function App() {
       {content}
     </AppShell>
     {addingCustomer && <AddCustomerModal onSave={async input => { await store.addCustomer(input); notify('تمت إضافة الزبون إلى دفترك') }} onClose={() => setAddingCustomer(false)} />}
-    {transactionDraft && <TransactionModal customers={store.data.customers} products={store.data.products} initialCustomerId={transactionDraft.customerId} initialType={transactionDraft.type} initialAmount={transactionDraft.amount} initialNote={transactionDraft.note} onSave={addTransaction} onClose={() => setTransactionDraft(null)} />}
+    {transactionDraft && <TransactionModal customers={store.data.customers} products={store.data.products} initialCustomerId={transactionDraft.customerId} initialType={transactionDraft.type} initialAmount={transactionDraft.transaction?.amount ?? transactionDraft.amount} initialNote={transactionDraft.transaction?.note ?? transactionDraft.note} initialTransaction={transactionDraft.transaction} onSave={saveManualTransaction} onClose={() => setTransactionDraft(null)} />}
     {voiceOpen && <VoiceLedgerModal customers={customers} products={store.data.products} transactions={store.data.transactions} shopId={store.data.shop.id} onSave={addTransaction} onSaveProduct={store.saveProduct} onManual={draft => { setTransactionDraft(draft); setVoiceOpen(false) }} onClose={() => setVoiceOpen(false)} />}
     {store.syncState === 'error' && <div className="sync-error" role="status">{store.errorMessage || 'تعذّرت المزامنة. بياناتك محفوظة على هذا الجهاز.'}</div>}
     {toast && <div className="toast-message" role="status">{toast}</div>}

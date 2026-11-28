@@ -31,3 +31,30 @@ export const checkCreditLimit = (customer: Customer, transactions: Transaction[]
 
 export const transactionAmount = (items: TransactionItem[], fallbackAmount?: number) =>
   items.length ? items.reduce((sum, item) => sum + item.total, 0) : fallbackAmount ?? 0
+
+export const invoiceOutstandingAmounts = (transactions: Transaction[], openingBalance = 0): Map<string, number> => {
+  const invoices = transactions
+    .filter(transaction => transaction.type === 'debt')
+    .slice()
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+  const payments = transactions.filter(transaction => transaction.type === 'payment')
+  const paidByInvoice = new Map<string, number>()
+  for (const payment of payments) {
+    if (!payment.settlesTransactionId) continue
+    paidByInvoice.set(
+      payment.settlesTransactionId,
+      (paidByInvoice.get(payment.settlesTransactionId) ?? 0) + payment.amount,
+    )
+  }
+  let unappliedPayment = Math.max(0, payments
+    .filter(payment => !payment.settlesTransactionId)
+    .reduce((sum, payment) => sum + payment.amount, 0) - openingBalance)
+  const outstanding = new Map<string, number>()
+  for (const invoice of invoices) {
+    const remaining = Math.max(0, invoice.amount - (paidByInvoice.get(invoice.id) ?? 0))
+    const applied = Math.min(remaining, unappliedPayment)
+    unappliedPayment -= applied
+    outstanding.set(invoice.id, remaining - applied)
+  }
+  return outstanding
+}
